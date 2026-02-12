@@ -1,6 +1,6 @@
 import csv
 
-def convert_bayardo_chess(input_file, output_file):
+def convert_bayardo_targeted_swap(input_file, output_file):
     attributes = [
         "bkblk", "bknwy", "bkon8", "bkona", "bkspr", "bkxbq", "bkxcr", "bkxwp", "blxwp", "bxqsq", 
         "cntxt", "dsopp", "dwipd", "hdchk", "katri", "mulch", "qxmsq", "r2ar8", "reskd", "reskr", 
@@ -8,47 +8,49 @@ def convert_bayardo_chess(input_file, output_file):
         "wkcti", "wkna8", "wknck", "wkovl", "wkpos", "wtoeg"
     ]
 
-    # Item 1 (1669) = won, Item 2 (1527) = nowin
     mapping = {1: "RESULT:won", 2: "RESULT:nowin"}
     
-    # 1. Map first 12 attributes (3 through 26)
+    # --- SECTION 1: Standard Parity (Odd=False, Even=True) ---
     curr = 3
     for i in range(12):
         mapping[curr] = f"{attributes[i]}:f"
         mapping[curr+1] = f"{attributes[i]}:t"
         curr += 2
 
-    # 2. Specific labels for dwipd (Attribute 13) - IDs 27, 28
     mapping[27] = "dwipd:low(l)"
     mapping[28] = "dwipd:greater(g)"
-    
-    # 3. Specific labels for hdchk (Attribute 14) - IDs 29, 30
     mapping[29] = "hdchk:f"
     mapping[30] = "hdchk:t"
 
-    # 4. Specific labels for katri (Attribute 15) - IDs 31, 32
-    # Note: Based on your counts, 31 (2526) and 32 (446) are the main ones
+    # --- SECTION 2: The Parity Flipper (katri) ---
     mapping[31] = "katri:n"
     mapping[32] = "katri:w"
-
-    # 5. The Mulch "Ternary" (Attribute 16) - IDs 33, 34, 35
-    # Your counts: 33 (224), 34 (3040), 35 (156)
-    mapping[33] = "mulch:extra" 
+    mapping[33] = "katri:b"
+    
+    # --- SECTION 3: Flipped Parity + Targeted Swaps ---
+    # mulch (Attr index 15)
     mapping[34] = "mulch:f"
     mapping[35] = "mulch:t"
 
-    # 6. Map the rest from qxmsq (Attribute 17) to wkpos (Attribute 35)
-    # This covers IDs 36 through 73
-    curr = 36
-    for i in range(16, 35):
-        mapping[curr] = f"{attributes[i]}:f"
-        mapping[curr+1] = f"{attributes[i]}:t"
-        curr += 2
+    curr_id = 36
+    # Attributes 17-35 (index 16 to 34)
+    # Target columns to swap: r2ar8 (index 17), skewr (index 25), wkovl (index 33), wkpos (index 34)
+    swap_indices = [17, 25, 33, 34]
 
-    # 7. Final Attribute: wtoeg (Attribute 36) - IDs 74, 75
-    # Your counts: 74 (2407) and 75 (789)
-    mapping[74] = "wtoeg:n"
-    mapping[75] = "wtoeg:t"
+    for i in range(16, 35):
+        if i in swap_indices:
+            # SWAPPED: Odd is False, Even is True
+            mapping[curr_id] = f"{attributes[i]}:t"
+            mapping[curr_id + 1] = f"{attributes[i]}:f"
+        else:
+            # Standard Parity Flip: Even is False, Odd is True
+            mapping[curr_id] = f"{attributes[i]}:f"
+            mapping[curr_id + 1] = f"{attributes[i]}:t"
+        curr_id += 2
+
+    # Final attribute (Attr index 35)
+    mapping[74] = "wtoeg:no(n)"
+    mapping[75] = "wtoeg:towards(t)"
 
     with open(input_file, 'r') as f_in, open(output_file, 'w', newline='') as f_out:
         writer = csv.writer(f_out)
@@ -58,6 +60,6 @@ def convert_bayardo_chess(input_file, output_file):
             translated = [mapping.get(int(n), f"ID_{n}") for n in nums]
             writer.writerow(translated)
 
-    print("Done!")
+    print("Success! Targeted swap applied to r2ar8, skewr, wkovl, and wkpos.")
 
-convert_bayardo_chess('chess.dat', 'chess_readable_final.csv')
+convert_bayardo_targeted_swap('chess.dat', 'chess_readable_final.csv')
